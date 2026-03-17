@@ -1,0 +1,12 @@
+{
+  "name": "@ss/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./eslint/*": "./src/eslint/*.mjs",
+    "./prettier": "./src/prettier/index.cjs",
+    "./tsconfig/*": "./src/tsconfig/*.json"
+  }
+}
+

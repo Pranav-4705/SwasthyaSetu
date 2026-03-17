@@ -1,0 +1,25 @@
+node_modules
+.DS_Store
+
+# logs
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# env
+.env
+.env.*
+!.env.example
+
+# build outputs
+.next
+dist
+build
+coverage
+playwright-report
+test-results
+
+# prisma
+apps/api/prisma/dev.db
+

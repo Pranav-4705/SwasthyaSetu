@@ -1,0 +1,485 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  MEDICAL_OFFICER
+  ASHA_WORKER
+  HOSPITAL_STAFF
+  CITIZEN
+}
+
+enum Sex {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum FacilityType {
+  HOSPITAL
+  PHC
+  UPHC
+  DISPENSARY
+  LAB
+}
+
+enum BedStatus {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+}
+
+enum InventoryItemType {
+  MEDICINE
+  VACCINE
+  EQUIPMENT
+}
+
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum InterventionStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum DiseaseCategory {
+  COMMUNICABLE
+  NCD
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  phone        String?
+  isActive     Boolean  @default(true)
+
+  wardId       String?
+  ward         Ward?    @relation(fields: [wardId], references: [id])
+  zoneId       String?
+  zone         Zone?    @relation(fields: [zoneId], references: [id])
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assignedHouseholds HouseholdAssignment[]
+  auditLogs          AuditLog[]
+  alertsCreated      Alert[]                 @relation("alerts_created")
+  alertsAssigned     AlertAssignment[]
+  interventions      Intervention[]
+  visits             HouseholdVisit[]
+  appointments       Appointment[]           @relation("appointments_created")
+}
+
+model Zone {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  wards     Ward[]
+  users     User[]
+  households Household[]
+  alerts     Alert[]
+}
+
+model Ward {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  zoneId    String
+  zone      Zone     @relation(fields: [zoneId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  slumClusters    SlumCluster[]
+  households      Household[]
+  facilities      HealthFacility[]
+  users           User[]
+  diseaseCases    DiseaseCase[]
+  alerts          Alert[]
+  vaccinationReminders VaccinationReminderRegistration[]
+  emergencyRequests EmergencyRequest[]
+}
+
+model SlumCluster {
+  id           String   @id @default(cuid())
+  name         String
+  wardId       String
+  ward         Ward     @relation(fields: [wardId], references: [id])
+  isHighDensity Boolean @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  households   Household[]
+  alerts       Alert[]
+}
+
+model Household {
+  id            String   @id @default(cuid())
+  householdCode String   @unique
+  addressLine1  String
+  addressLine2  String?
+  pincode       String?
+  latitude      Float?
+  longitude     Float?
+
+  zoneId        String
+  zone          Zone     @relation(fields: [zoneId], references: [id])
+  wardId        String
+  ward          Ward     @relation(fields: [wardId], references: [id])
+  slumClusterId String?
+  slumCluster   SlumCluster? @relation(fields: [slumClusterId], references: [id])
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  citizens      Citizen[]
+  assignments   HouseholdAssignment[]
+  visits        HouseholdVisit[]
+}
+
+model HouseholdAssignment {
+  id          String   @id @default(cuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([householdId, userId])
+}
+
+model Citizen {
+  id           String   @id @default(cuid())
+  fullName     String
+  sex          Sex
+  dateOfBirth  DateTime
+  phone        String?
+  aadhaarLast4 String?
+
+  householdId  String
+  household    Household @relation(fields: [householdId], references: [id])
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  pregnancies        Pregnancy[]
+  childRecords       ChildRecord[]
+  adolescentRecords  AdolescentRecord[]
+  elderlyRecords     ElderlyRecord[]
+  diseaseCases       DiseaseCase[]
+  immunizations      Immunization[]
+  nutritionRecords   NutritionRecord[]
+  appointments       Appointment[]        @relation("appointments_citizen")
+  telemedicine       TelemedicineRequest[]
+  beneficiaries      Beneficiary[]
+  vaccinationReminders VaccinationReminderRegistration[]
+}
+
+model Pregnancy {
+  id            String   @id @default(cuid())
+  citizenId     String
+  citizen       Citizen  @relation(fields: [citizenId], references: [id])
+  lmpDate       DateTime?
+  eddDate       DateTime?
+  isHighRisk    Boolean  @default(false)
+  riskNotes     String?
+  ancVisits     Int      @default(0)
+  hb            Float?
+  bpSystolic    Int?
+  bpDiastolic   Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ChildRecord {
+  id            String   @id @default(cuid())
+  citizenId     String
+  citizen       Citizen  @relation(fields: [citizenId], references: [id])
+  birthWeightKg Float?
+  stuntingRisk  Boolean  @default(false)
+  wastingRisk   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model AdolescentRecord {
+  id          String   @id @default(cuid())
+  citizenId   String
+  citizen     Citizen  @relation(fields: [citizenId], references: [id])
+  anemiaRisk  Boolean  @default(false)
+  mentalHealthFlags String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ElderlyRecord {
+  id          String   @id @default(cuid())
+  citizenId   String
+  citizen     Citizen  @relation(fields: [citizenId], references: [id])
+  fallRisk    Boolean  @default(false)
+  ncdRisk     Boolean  @default(false)
+  followUpNeeded Boolean @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DiseaseCase {
+  id           String   @id @default(cuid())
+  citizenId    String
+  citizen      Citizen  @relation(fields: [citizenId], references: [id])
+  category     DiseaseCategory
+  diseaseName  String
+  symptoms     String?
+  reportedAt   DateTime @default(now())
+  confirmedAt  DateTime?
+  wardId       String
+  ward         Ward     @relation(fields: [wardId], references: [id])
+  severity     AlertSeverity @default(LOW)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Immunization {
+  id          String   @id @default(cuid())
+  citizenId   String
+  citizen     Citizen  @relation(fields: [citizenId], references: [id])
+  vaccineName String
+  doseNumber  Int?
+  givenAt     DateTime?
+  dueDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model NutritionRecord {
+  id          String   @id @default(cuid())
+  citizenId   String
+  citizen     Citizen  @relation(fields: [citizenId], references: [id])
+  bmi         Float?
+  muacMm      Int?
+  notes       String?
+  recordedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model HealthFacility {
+  id        String   @id @default(cuid())
+  name      String
+  type      FacilityType
+  address   String
+  latitude  Float?
+  longitude Float?
+  wardId    String?
+  ward      Ward?    @relation(fields: [wardId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  beds      Bed[]
+  inventory FacilityInventoryItem[]
+  appointments Appointment[]
+  telemedicine TelemedicineRequest[]
+}
+
+model Bed {
+  id         String   @id @default(cuid())
+  facilityId String
+  facility   HealthFacility @relation(fields: [facilityId], references: [id])
+  wardName   String?
+  status     BedStatus @default(AVAILABLE)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model FacilityInventoryItem {
+  id          String   @id @default(cuid())
+  facilityId  String
+  facility    HealthFacility @relation(fields: [facilityId], references: [id])
+  type        InventoryItemType
+  name        String
+  unit        String
+  quantity    Int
+  reorderLevel Int @default(0)
+  expiryDate  DateTime?
+  statusNote  String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@index([facilityId, type])
+}
+
+model Appointment {
+  id          String   @id @default(cuid())
+  citizenId   String?
+  citizen     Citizen? @relation("appointments_citizen", fields: [citizenId], references: [id])
+  facilityId  String?
+  facility    HealthFacility? @relation(fields: [facilityId], references: [id])
+  requestedByUserId String?
+  requestedBy User? @relation("appointments_created", fields: [requestedByUserId], references: [id])
+  reason      String
+  preferredDate DateTime?
+  status      String @default("REQUESTED")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TelemedicineRequest {
+  id          String   @id @default(cuid())
+  citizenId   String
+  citizen     Citizen  @relation(fields: [citizenId], references: [id])
+  facilityId  String?
+  facility    HealthFacility? @relation(fields: [facilityId], references: [id])
+  symptoms    String
+  status      String @default("REQUESTED")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model VaccinationReminderRegistration {
+  id        String   @id @default(cuid())
+  citizenId String?
+  citizen   Citizen? @relation(fields: [citizenId], references: [id])
+  phone     String
+  wardId    String?
+  ward      Ward?    @relation(fields: [wardId], references: [id])
+  language  String   @default("en")
+  createdAt DateTime @default(now())
+}
+
+model EmergencyRequest {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String
+  locationText String
+  latitude    Float?
+  longitude   Float?
+  wardId      String?
+  ward        Ward?    @relation(fields: [wardId], references: [id])
+  details     String?
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Alert {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  severity    AlertSeverity
+  status      AlertStatus @default(OPEN)
+  wardId      String?
+  ward        Ward?      @relation(fields: [wardId], references: [id])
+  zoneId      String?
+  zone        Zone?      @relation(fields: [zoneId], references: [id])
+  slumClusterId String?
+  slumCluster  SlumCluster? @relation(fields: [slumClusterId], references: [id])
+  createdByUserId String
+  createdBy   User       @relation("alerts_created", fields: [createdByUserId], references: [id])
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  assignments AlertAssignment[]
+  interventions Intervention[]
+}
+
+model AlertAssignment {
+  id        String   @id @default(cuid())
+  alertId   String
+  alert     Alert    @relation(fields: [alertId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  assignedAt DateTime @default(now())
+
+  @@unique([alertId, userId])
+}
+
+model Intervention {
+  id        String   @id @default(cuid())
+  alertId   String
+  alert     Alert    @relation(fields: [alertId], references: [id])
+  assignedToUserId String?
+  assignedTo User? @relation(fields: [assignedToUserId], references: [id])
+  status    InterventionStatus @default(PLANNED)
+  notes     String?
+  actedAt   DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GovernmentScheme {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  description String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  beneficiaries Beneficiary[]
+}
+
+model Beneficiary {
+  id        String   @id @default(cuid())
+  schemeId  String
+  scheme    GovernmentScheme @relation(fields: [schemeId], references: [id])
+  citizenId String
+  citizen   Citizen  @relation(fields: [citizenId], references: [id])
+  enrolledAt DateTime @default(now())
+  status    String   @default("ACTIVE")
+
+  @@unique([schemeId, citizenId])
+}
+
+model HouseholdVisit {
+  id          String   @id @default(cuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  workerId    String
+  worker      User     @relation(fields: [workerId], references: [id])
+  visitDate   DateTime @default(now())
+  notes       String?
+  nextFollowUpAt DateTime?
+  symptomsJson Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+}
+
